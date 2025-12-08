@@ -8,6 +8,11 @@ wvt_bal = WVTransform.waveVortexTransformFromFile(filename,shouldReadOnly=true);
 wvt_wave = WVTransform.waveVortexTransformFromFile(filename,shouldReadOnly=true);
 
 %%
+
+wvt_wave.A0 = wvt0.A0;
+wvt_wave.Ap = wvt0.Ap;
+wvt_wave.Am = wvt0.Am;
+
 pvdiff = @(wvt) wvt.volumeIntegral( (wvt0.apv-wvt.apv).^2)/2;
 create_row = @(wvt,name) string(sprintf("%s & %.6g & %.6g & %.6g & %.6g & %.6g & %.6g & %.6g \\\\ \n",name,wvt.exactTotalEnergy,wvt0.exactTotalEnergy-wvt.exactTotalEnergy,wvt.totalEnergy,wvt0.totalEnergy-wvt.totalEnergy,wvt.exactPotentialEnstrophy/wvt.f/wvt.f,(wvt0.exactPotentialEnstrophy-wvt.exactPotentialEnstrophy)/wvt.f/wvt.f, pvdiff(wvt)/wvt.f/wvt.f));
 
@@ -21,6 +26,7 @@ diagnostic_table = diagnostic_table + create_decomp_row(wvt0,wvt_bal,wvt_wave,"d
 
 APV_NL = wvt0.zeta_x .* wvt0.diffX(wvt0.eta_true) + wvt0.zeta_y .* wvt0.diffY(wvt0.eta_true) + wvt0.zeta_z .* wvt0.diffZG(wvt0.eta_true);
 
+%%
 du = wvt0.u - wvt_wave.u;
 dv = wvt0.v - wvt_wave.v;
 dw = wvt0.w - wvt_wave.w;
@@ -35,36 +41,27 @@ wvt_wave.A0 = wvt0.transformFromSpatialDomainWithFg(wvt0.transformFromSpatialDom
 
 diagnostic_table = diagnostic_table + create_decomp_row(wvt0,wvt_bal,wvt_wave,"decomp residuals",create_row);
 
-% Remove *all* existing forcing, and add in the special ramped nonlinear
-% advection function. The ramp time is the only free parameter.
-% wvt_ob.removeAllForcing;
-% ramp = WVRampedNonlinearAdvection(wvt_ob,t0=wvt_ob.t,rampTime=wvt_ob.inertialPeriod/1);
-% wvt_ob.addForcing(ramp);
-% 
-% model = WVModel(wvt_ob);
-% 
-% %% Optimal balance!
-% iterations = 1;
-% for i=1:iterations
-%     % 1. save the vortex coefficients
-%     A0 = wvt_ob.A0;
-%     % 2. integrate backwards in time to the linear end
-%     model.integrateToTime(ramp.t0-ramp.rampTime, shouldAllowBackwardsIntegration=true);
-%     diagnostic_table = diagnostic_table + create_row(wvt_ob,"2. backwards integration");
-%     % 3. zero out the wave coefficients
-%     wvt_ob.Ap(:) = 0; wvt_ob.Am(:) = 0;
-%     diagnostic_table = diagnostic_table + create_row(wvt_ob,"3. geostrophic projection");
-%     % 4. integrate forwards in time to the non-linear end
-%     model.integrateToTime(ramp.t0);
-%     diagnostic_table = diagnostic_table + create_row(wvt_ob,"4. forward integration");
-%     diagnostic_table = diagnostic_table + create_decomp_row(wvt0,wvt_ob,wvt_res,"decomp residuals",create_row);
-%     % 5. set the basepoint
-%     wvt_ob.A0 = A0;
-%     diagnostic_table = diagnostic_table + create_row(wvt_ob,"5. exchange basepoint");
-%     diagnostic_table = diagnostic_table + create_decomp_row(wvt0,wvt_ob,wvt_res,"decomp residuals",create_row);
-% end
+energy_tot = wvt0.totalEnergy;
+energy_wave = wvt_wave.totalEnergy;
+cross_term = sum( wvt0.Apm_TE_factor(:).*( conj(wvt0.Ap(:)).*wvt_wave.Ap(:) + conj(wvt0.Am(:)).*wvt_wave.Am(:) ) + wvt0.A0_TE_factor(:).*( conj(wvt0.A0(:)).*wvt_wave.A0(:) ) );
 
-%% Now lets construct the residual, and compare to the original
+a = energy_tot;
+b = 2*real(cross_term) - energy_tot;
+c0 = energy_wave;
+u = b*b - 4*a*c0 + 4*a*real(cross_term);
+v = 4*a*imag(cross_term);
+z_mag = sqrt(u*u+v*v);
+
+r0 = -b/(2*a);
+r1 = (sqrt(z_mag + u) + sqrt(-1)*sign(v)*sqrt(z_mag - u))/(2*a*sqrt(2));
+epsilon = r0 - r1;
+
+wvt_wave.A0 = wvt_wave.A0 + epsilon*wvt0.A0;
+wvt_wave.Ap = wvt_wave.Ap + epsilon*wvt0.Ap;
+wvt_wave.Am = wvt_wave.Am + epsilon*wvt0.Am;
+
+%
+diagnostic_table = diagnostic_table + create_decomp_row(wvt0,wvt_bal,wvt_wave,"decomp residuals",create_row);
 
 disp(diagnostic_table);
 
