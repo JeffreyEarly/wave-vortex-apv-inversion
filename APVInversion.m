@@ -41,24 +41,46 @@ wvt_wave.A0 = wvt0.transformFromSpatialDomainWithFg(wvt0.transformFromSpatialDom
 
 diagnostic_table = diagnostic_table + create_decomp_row(wvt0,wvt_bal,wvt_wave,"decomp residuals",create_row);
 
+% Wave only vector version
 energy_tot = wvt0.totalEnergy;
 energy_wave = wvt_wave.totalEnergy;
-cross_term = sum( wvt0.Apm_TE_factor(:).*( conj(wvt0.Ap(:)).*wvt_wave.Ap(:) + conj(wvt0.Am(:)).*wvt_wave.Am(:) ) + wvt0.A0_TE_factor(:).*( conj(wvt0.A0(:)).*wvt_wave.A0(:) ) );
+cross_term_tot = sum( wvt0.Apm_TE_factor(:).*( conj(wvt0.Ap(:)).*wvt_wave.Ap(:) + conj(wvt0.Am(:)).*wvt_wave.Am(:) ) + wvt0.A0_TE_factor(:).*( conj(wvt0.A0(:)).*wvt_wave.A0(:) ) );
+cross_term_wave = sum( wvt0.Apm_TE_factor(:).*( conj(wvt0.Ap(:)).*wvt_wave.Ap(:) + conj(wvt0.Am(:)).*wvt_wave.Am(:) ) );
 
-a = energy_tot;
-b = 2*real(cross_term) - energy_tot;
+
+a = energy_wave;
+b = 2*real(cross_term_wave) - energy_wave;
 c0 = energy_wave;
-u = b*b - 4*a*c0 + 4*a*real(cross_term);
-v = 4*a*imag(cross_term);
+u = b*b - 4*a*c0 + 4*a*real(cross_term_tot);
+v = 4*a*imag(cross_term_tot);
 z_mag = sqrt(u*u+v*v);
 
 r0 = -b/(2*a);
 r1 = (sqrt(z_mag + u) + sqrt(-1)*sign(v)*sqrt(z_mag - u))/(2*a*sqrt(2));
-epsilon = r0 - r1;
+epsilon = r0 + r1;
 
-wvt_wave.A0 = wvt_wave.A0 + epsilon*wvt0.A0;
 wvt_wave.Ap = wvt_wave.Ap + epsilon*wvt0.Ap;
 wvt_wave.Am = wvt_wave.Am + epsilon*wvt0.Am;
+
+% % Total vector version
+% energy_tot = wvt0.totalEnergy;
+% energy_wave = wvt_wave.totalEnergy;
+% cross_term = sum( wvt0.Apm_TE_factor(:).*( conj(wvt0.Ap(:)).*wvt_wave.Ap(:) + conj(wvt0.Am(:)).*wvt_wave.Am(:) ) + wvt0.A0_TE_factor(:).*( conj(wvt0.A0(:)).*wvt_wave.A0(:) ) );
+% 
+% a = energy_tot;
+% b = 2*real(cross_term) - energy_tot;
+% c0 = energy_wave;
+% u = b*b - 4*a*c0 + 4*a*real(cross_term);
+% v = 4*a*imag(cross_term);
+% z_mag = sqrt(u*u+v*v);
+% 
+% r0 = -b/(2*a);
+% r1 = (sqrt(z_mag + u) + sqrt(-1)*sign(v)*sqrt(z_mag - u))/(2*a*sqrt(2));
+% epsilon = r0 - r1;
+% 
+% wvt_wave.A0 = wvt_wave.A0 + epsilon*wvt0.A0;
+% wvt_wave.Ap = wvt_wave.Ap + epsilon*wvt0.Ap;
+% wvt_wave.Am = wvt_wave.Am + epsilon*wvt0.Am;
 
 %
 diagnostic_table = diagnostic_table + create_decomp_row(wvt0,wvt_bal,wvt_wave,"decomp residuals",create_row);
